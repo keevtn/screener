@@ -1,0 +1,23 @@
+# Public read-only API. In Render: New > Blueprint > this repository, then paste the
+# READ-ONLY Atlas user's connection string when asked for MONGODB_URI.
+services:
+  - type: web
+    name: screener-api
+    runtime: python
+    plan: free
+    region: oregon
+    buildCommand: pip install -r requirements-api.txt
+    startCommand: uvicorn --factory pipeline.publicapi.app:create_app --host 0.0.0.0 --port $PORT --no-access-log
+    healthCheckPath: /healthz
+    buildFilter: # don't redeploy for pipeline or frontend changes
+      paths:
+        - src/pipeline/publicapi/**
+        - requirements-api.txt
+        - render.yaml
+    envVars:
+      - key: MONGODB_URI
+        sync: false
+      - key: PYTHONPATH
+        value: src
+      - key: PYTHON_VERSION
+        value: 3.12.11

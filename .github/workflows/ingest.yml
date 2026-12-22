@@ -1,0 +1,80 @@
+# Scheduled ingestion: one sweep per run, results published to MongoDB Atlas.
+# Schedules only run from the default branch. GitHub may start them late, and disables
+# them after 60 days without a commit in a public repository (re-enable on the Actions tab).
+name: ingest
+
+on:
+  schedule: # UTC, away from the top of the hour, when GitHub delays runs most
+    - cron: "11,41 * * * 1-5"
+    - cron: "23 */2 * * 0,6"
+    # Extra ticks so one lands in the 08:30-09:30 ET premarket window, summer and winter.
+    - cron: "26,56 12-14 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: # the working database has a single writer; never kill one mid-run
+  group: ingest
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      PYTHONPATH: src
+      PYTHONUNBUFFERED: "1"
+      SENTIMENT_MODE: onnx
+      FINBERT_ONNX_PATH: data/models/finbert-int8.onnx
+      FINBERT_ONNX_URL: https://github.com/keevtn/screener/releases/download/finbert-onnx-v1/model.int8.onnx
+      FINBERT_ONNX_SHA256: 973f5e57567e7922e578442b6323fe6ddce1c59f4efc9b0c146917581d2483d1
+      # The default of 48 suits a sweep every minute, not every half hour.
+      FINBERT_MAX_PER_SWEEP: "3000"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-cron.txt
+      - run: pip install --quiet -r requirements-cron.txt
+
+      - name: Restore model
+        uses: actions/cache@v6
+        with:
+          path: data/models
+          key: finbert-${{ env.FINBERT_ONNX_SHA256 }}
+      - run: python scripts/fetch_model.py
+
+      - name: Restore working database
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            data/pipeline.db
+            data/publish_state.db
+            data/bars
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: state-
+
+      - name: Sweep and publish
+        id: sweep
+        timeout-minutes: 30
+        run: python scripts/cron_sweep.py
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
+          FINVIZ_AUTH_TOKEN: ${{ secrets.FINVIZ_AUTH_TOKEN }}
+          REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
+          REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
+
+      # Also after a failed publish: the sweep's own work is still good.
+      - name: Save working database
+        if: always() && steps.sweep.outputs.save_state == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            data/pipeline.db
+            data/publish_state.db
+            data/bars
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}
