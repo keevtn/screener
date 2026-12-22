@@ -31,4 +31,6 @@ certifi
 # not RSS. The int8 model itself is fetched to the volume at boot (scripts/fetch_model.py),
 # NOT installed here. Comment these two out to revert to a strictly lexicon-only image.
 onnxruntime
-tokenizers
+# tokenizers 1.0 dropped enable_truncation/enable_padding; the scorer then silently
+# fell back to the lexicon. Keep below 1.
+tokenizers<1

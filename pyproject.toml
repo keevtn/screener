@@ -53,6 +53,17 @@ dev = [
     "freezegun",
     "coverage[toml]",
     "ruff",
+    "pymongo>=4.9",
+]
+# Quantized FinBERT (SENTIMENT_MODE=onnx). tokenizers 1.0 removed the truncation API
+# onnx_sentiment.py uses, which degraded scoring to the lexicon without an error.
+onnx = [
+    "onnxruntime",
+    "tokenizers<1",
+]
+# Publishing the site snapshot to MongoDB Atlas (scripts/cron_sweep.py).
+publish = [
+    "pymongo>=4.9",
 ]
 # Claude-plan LLM backend (CLAUDE_API=false in .env): the official Agent
 # SDK authenticating via `claude setup-token` instead of metered API credits.

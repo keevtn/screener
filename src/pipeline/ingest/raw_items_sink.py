@@ -90,13 +90,18 @@ def build_raw_item_values(item: _ItemLike) -> dict[str, Any] | None:
 class RawItemHandler:
     """Dispatcher handler writing NewsItems to raw_items (idempotent)."""
 
-    def __init__(self, engine: Engine) -> None:
+    def __init__(self, engine: Engine, *, min_published: datetime | None = None) -> None:
+        """``min_published`` drops items older than the archive's retention window: a
+        feed that still lists a pruned item would otherwise re-insert it as new."""
         self._engine = engine
+        self._min_published = min_published
 
     def write(self, item: _ItemLike) -> bool:
         """Insert one item; return True if a new row landed, False if deduped."""
         values = build_raw_item_values(item)
         if values is None:
+            return False
+        if self._min_published is not None and values["published_at"] < self._min_published:
             return False
         stmt = (
             sqlite_insert(RawItem)

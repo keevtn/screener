@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from pipeline.common.config import get_or_create_config
 from pipeline.common.models import Prediction
+from pipeline.common.timeutil import utcnow
 from pipeline.grade.grader import _closes_by_date
 
 DEFAULT_SEED = 42
@@ -60,18 +61,14 @@ def momentum_direction(provider: Any, ticker: str, issued_at: datetime, k: int) 
     return "bullish" if ret >= 0 else "bearish"
 
 
+# A real older than this with no momentum shadow never had the trailing bars for one;
+# stop re-asking the price provider about it on every run.
+_MOMENTUM_RETRY = timedelta(days=5)
+
+
 def _emit(
     session: Session, real: Prediction, direction: str, config_version: str, name: str
-) -> bool:
-    exists = session.execute(
-        select(Prediction.prediction_id)
-        .where(Prediction.ticker == real.ticker)
-        .where(Prediction.issued_at == real.issued_at)
-        .where(Prediction.config_version == config_version)
-        .limit(1)
-    ).first()
-    if exists is not None:
-        return False
+) -> None:
     session.add(
         Prediction(
             ticker=real.ticker,
@@ -85,7 +82,6 @@ def _emit(
             status="open",
         )
     )
-    return True
 
 
 def emit_baselines(
@@ -103,17 +99,37 @@ def emit_baselines(
         .scalars()
         .all()
     )
-    for real in reals:
-        _emit(session, real, "bullish", cvs["always_up"], "always_up")
-        _emit(
-            session,
-            real,
-            random_direction(real.ticker, real.issued_at, seed),
-            cvs["random"],
-            "random",
+    # One query for every existing shadow (a SELECT per real x baseline grew with the
+    # whole ledger on every sweep).
+    have = {
+        tuple(r)
+        for r in session.execute(
+            select(Prediction.ticker, Prediction.issued_at, Prediction.config_version).where(
+                Prediction.config_version.in_(list(cvs.values()))
+            )
         )
-        mom = momentum_direction(provider, real.ticker, real.issued_at, momentum_k)
-        if mom is not None:  # skip momentum when there is no trailing data
-            _emit(session, real, mom, cvs["momentum"], "momentum")
+    }
+
+    def _missing(real: Prediction, name: str) -> bool:
+        key = (real.ticker, real.issued_at, cvs[name])
+        if key in have:
+            return False
+        have.add(key)
+        return True
+
+    now = utcnow()
+    for real in reals:
+        new = False
+        if _missing(real, "always_up"):
+            new = True
+            _emit(session, real, "bullish", cvs["always_up"], "always_up")
+        if _missing(real, "random"):
+            new = True
+            direction = random_direction(real.ticker, real.issued_at, seed)
+            _emit(session, real, direction, cvs["random"], "random")
+        if (new or now - real.issued_at < _MOMENTUM_RETRY) and _missing(real, "momentum"):
+            mom = momentum_direction(provider, real.ticker, real.issued_at, momentum_k)
+            if mom is not None:  # skip momentum when there is no trailing data
+                _emit(session, real, mom, cvs["momentum"], "momentum")
     session.commit()
     return cvs
