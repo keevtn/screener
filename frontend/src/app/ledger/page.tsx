@@ -7,6 +7,7 @@ import { TickerButton } from "@/components/tape/TickerModalProvider";
 import { fetchLedger, type LedgerPrediction } from "@/lib/predictions";
 import { markSeen } from "@/lib/tape/navBadges";
 import { PIPE_EVENTS, subscribeEvents } from "@/lib/events";
+import { API_DOWN, pollMs } from "@/lib/config";
 
 /**
  * TAPE_ LEDGER — the immutable prediction ledger (docs/ROADMAP.md I3/I4).
@@ -89,7 +90,7 @@ export default function LedgerPage() {
       markSeen("LEDGER"); // viewing the ledger clears new-prediction/newly-graded badges
     }
     load();
-    const t = setInterval(load, 30_000);
+    const t = setInterval(load, pollMs(30_000));
     return () => {
       cancelled = true;
       clearInterval(t);
@@ -174,7 +175,7 @@ export default function LedgerPage() {
         </div>
       ) : !reachable ? (
         <div className="flex-1 flex items-center justify-center tape-mono text-[11px] text-tape-muted px-8 text-center">
-          Prediction API not reachable on :8001 — start it with scripts/serve_api.py.
+          {API_DOWN}
         </div>
       ) : items.length === 0 ? (
         <div className="flex-1 flex items-center justify-center tape-mono text-[11px] text-tape-muted px-8 text-center">

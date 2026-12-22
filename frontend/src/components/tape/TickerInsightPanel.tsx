@@ -6,6 +6,7 @@ import { fetchUniverseScreen, fmtMcap, type UniverseRow } from "@/lib/universe";
 import { ratingOf, sentPhrase, type Tone } from "@/lib/tape/insight";
 import { fmtET } from "@/lib/tape/time";
 import type { ClusterItem } from "@/lib/ticker";
+import { pollMs } from "@/lib/config";
 
 /**
  * Single-ticker INSIGHT band (modal + /ticker/[t] page): the live numbers next
@@ -58,7 +59,7 @@ export default function TickerInsightPanel({
         }
       });
     pull();
-    const t = setInterval(pull, 20_000);
+    const t = setInterval(pull, pollMs(20_000));
     return () => {
       cancelled = true;
       clearInterval(t);

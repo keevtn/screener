@@ -6,6 +6,9 @@ add what you want to switch on. Copy the block at the bottom to `.env` for local
 dev (`.env` is gitignored — never commit real secrets). On Railway, set these as
 **service variables** instead of a file.
 
+> The free public deployment (Actions, Atlas, Render, Vercel) has its own short list of
+> settings in [DEPLOY.md](DEPLOY.md#settings).
+
 ## Which service gets what
 
 | Scope | Variables |

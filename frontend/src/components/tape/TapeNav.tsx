@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useNavBadges, type NavBadges } from "@/lib/tape/navBadges";
+import { READ_ONLY } from "@/lib/config";
 
 /**
  * TAPE_ top navigation. Sticky terminal chrome shared by every screener surface.
@@ -23,6 +24,9 @@ export type TapeSection =
   | "EVAL"
   | "CONFIG";
 
+/** Surfaces that need a live local process; the public site has no route for them. */
+const LOCAL_ONLY: TapeSection[] = ["RANK", "TRADER"];
+
 const NAV: { label: TapeSection; href: string | null }[] = [
   { label: "LIVE", href: "/" },
   { label: "SCREENER", href: "/screener" },
@@ -33,7 +37,10 @@ const NAV: { label: TapeSection; href: string | null }[] = [
   { label: "TRADER", href: "/trader" },
   { label: "EVAL", href: "/eval" },
   { label: "CONFIG", href: "/config" },
-];
+].filter(({ label }) => !(READ_ONLY && LOCAL_ONLY.includes(label as TapeSection))) as {
+  label: TapeSection;
+  href: string | null;
+}[];
 
 function cap(n: number): string {
   return n > 99 ? "99+" : String(n);
@@ -91,9 +98,16 @@ function navBadge(label: TapeSection, badges: NavBadges, isActive: boolean): Rea
   return null;
 }
 
+const ET_CLOCK = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+});
+
 function fmt(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())} ET`;
+  return `${ET_CLOCK.format(d)} ET`;
 }
 
 /** Ticking wall clock. Empty on first paint so SSR and client markup match. */

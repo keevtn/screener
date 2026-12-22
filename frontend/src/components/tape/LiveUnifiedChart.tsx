@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { IChartApi, ISeriesApi } from "lightweight-charts";
-import { PRED_API } from "@/lib/config";
+import { FETCH_CACHE, PRED_API } from "@/lib/config";
 import { fetchNewsForTicker } from "@/lib/api";
 import { attnSentiment } from "@/lib/buzz";
 import { fetchTickerClusters } from "@/lib/ticker";
@@ -59,7 +59,7 @@ interface SimBar {
 async function fetchSimBars(ticker: string, hours = 13): Promise<{ live: boolean; items: SimBar[] }> {
   try {
     const res = await fetch(`${PRED_API}/tickers/${encodeURIComponent(ticker)}/sim/bars?hours=${hours}`, {
-      cache: "no-store",
+      cache: FETCH_CACHE,
     });
     if (!res.ok) return { live: false, items: [] };
     const b = await res.json();

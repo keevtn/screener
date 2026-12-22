@@ -5,7 +5,7 @@
  * fields are best-effort — thin names have no pre/after-hours prints, surfaced as null
  * ("--" in the UI), never fabricated.
  */
-import { PRED_API } from "@/lib/config";
+import { FETCH_CACHE, PRED_API } from "@/lib/config";
 
 export interface PremarketStreak {
   direction: "gain" | "loss" | "flat" | null;
@@ -66,7 +66,7 @@ export async function fetchExtendedMovers(date?: string, limit = 50): Promise<Ex
     const p = new URLSearchParams();
     if (date) p.set("date", date);
     p.set("limit", String(limit));
-    const res = await fetch(`${PRED_API}/extended/movers?${p}`, { cache: "no-store" });
+    const res = await fetch(`${PRED_API}/extended/movers?${p}`, { cache: FETCH_CACHE });
     if (!res.ok) return empty;
     return { reachable: true, ...(await res.json()) };
   } catch {
@@ -85,7 +85,7 @@ export async function fetchTickerExtended(ticker: string, days = 30): Promise<Ex
   try {
     const res = await fetch(
       `${PRED_API}/tickers/${encodeURIComponent(ticker)}/extended?days=${days}`,
-      { cache: "no-store" },
+      { cache: FETCH_CACHE },
     );
     if (!res.ok) return empty;
     return { reachable: true, ...(await res.json()) };

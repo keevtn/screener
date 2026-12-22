@@ -13,6 +13,7 @@ import { fetchNewsArchive, fetchNewsDates, type NewsDateOption } from "@/lib/new
 import { formatDistanceToNow } from "@/lib/time";
 import { toneColor, toneTag } from "@/lib/tape/insight";
 import type { NewsItem } from "@/types/news";
+import { API_DOWN, READ_ONLY, pollMs } from "@/lib/config";
 
 /**
  * TAPE_ LIVE — the real-time news tape (root surface).
@@ -112,7 +113,7 @@ export default function LivePage() {
       };
     }
     loadLive();
-    const t = setInterval(loadLive, 20_000);
+    const t = setInterval(loadLive, pollMs(20_000));
     return () => {
       cancelled = true;
       clearInterval(t);
@@ -201,7 +202,7 @@ export default function LivePage() {
         ) : (
           <span className="flex items-center gap-1.5 text-tape-muted tracking-[0.12em] font-semibold">
             <span className="w-[6px] h-[6px] rounded-full bg-tape-bull tape-pulse" aria-hidden />
-            LIVE
+            {READ_ONLY ? "LATEST" : "LIVE"}
           </span>
         )}
         <NewsDateCalendar dates={dates} selected={archiveDate} onSelect={setArchiveDate} />
@@ -267,8 +268,10 @@ export default function LivePage() {
           {reachable
             ? "No items match. Clear the filter or switch lane."
             : isArchive
-              ? "No archive for this day from the prediction API (:8001). Is it running?"
-              : "No items from the middleware (:8000). Is it running, and has ingestion populated Mongo?"}
+              ? API_DOWN
+              : READ_ONLY
+                ? "No news yet. If this persists, the data service is still waking up; reload shortly."
+                : "No items from the middleware (:8000). Is it running, and has ingestion populated Mongo?"}
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto">

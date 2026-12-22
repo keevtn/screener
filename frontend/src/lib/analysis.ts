@@ -6,7 +6,7 @@
  * config.
  */
 
-import { PRED_API } from "@/lib/config";
+import { FETCH_CACHE, PRED_API } from "@/lib/config";
 
 export interface DeepDiveEvidence {
   point: string;
@@ -70,7 +70,7 @@ export class RateLimitError extends Error {
 /** Latest persisted deep dive for a ticker, or null if never analyzed. */
 export async function fetchAnalysis(ticker: string): Promise<TickerAnalysis | null> {
   const res = await fetch(`${PRED_API}/tickers/${encodeURIComponent(ticker)}/analysis`, {
-    cache: "no-store",
+    cache: FETCH_CACHE,
   });
   if (!res.ok) throw new Error(`GET analysis -> ${res.status}`);
   const j = await res.json();

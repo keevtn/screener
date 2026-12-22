@@ -30,6 +30,7 @@ import { fetchNewsForTicker } from "@/lib/api";
 import { fetchMarkers, type TradeMarker } from "@/lib/trader";
 import { toneColor, toneTag } from "@/lib/tape/insight";
 import { fmtET } from "@/lib/tape/time";
+import { API_DOWN, READ_ONLY, pollMs } from "@/lib/config";
 
 /**
  * Ticker detail — price (real $ + date axes, candle/line), attention (news volume
@@ -114,7 +115,7 @@ export default function TickerDetailBody({ ticker }: { ticker: string }) {
         setMsgTotals(messageTotals(items, now)); // 24h/48h totals, toggle-independent
       });
     pull();
-    const t = setInterval(pull, 20_000);
+    const t = setInterval(pull, pollMs(20_000));
     return () => {
       cancelled = true;
       clearInterval(t);
@@ -148,7 +149,7 @@ export default function TickerDetailBody({ ticker }: { ticker: string }) {
         if (!cancelled) setLiveNow(r.live ? (r.items.at(-1)?.count ?? 0) : null);
       });
     pull();
-    const t = setInterval(pull, 20_000);
+    const t = setInterval(pull, pollMs(20_000));
     return () => {
       cancelled = true;
       clearInterval(t);
@@ -239,7 +240,7 @@ export default function TickerDetailBody({ ticker }: { ticker: string }) {
           </div>
         ) : !reachable ? (
           <div className="flex items-center justify-center tape-mono text-[11px] text-tape-muted px-8 py-16 text-center">
-            Prediction API not reachable on :8001 — start it with scripts/serve_api.py.
+            {API_DOWN}
           </div>
         ) : (
           <div className="p-4">
@@ -331,9 +332,11 @@ export default function TickerDetailBody({ ticker }: { ticker: string }) {
             )}
 
             {/* unified live chart: minute candles + our features, one time axis */}
-            <div className="mt-5 border-t border-tape-border-soft pt-3">
-              <LiveUnifiedChart ticker={ticker} />
-            </div>
+            {!READ_ONLY && (
+              <div className="mt-5 border-t border-tape-border-soft pt-3">
+                <LiveUnifiedChart ticker={ticker} />
+              </div>
+            )}
 
             {/* live intraday density */}
             <div className="mt-5 border-t border-tape-border-soft pt-3">
@@ -393,40 +396,42 @@ export default function TickerDetailBody({ ticker }: { ticker: string }) {
             {/* hourly search interest (Google Trends, own-term relative 0-100 — NOT
                 counts). On-demand for this ticker; honest empty label if Trends
                 balks. Shares the 24/48h window with the density panel above. */}
-            <div className="mt-5 border-t border-tape-border-soft pt-3">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 mb-1.5 tape-mono text-[10.5px]">
-                <span className="text-tape-muted tracking-[0.1em] font-semibold">
-                  SEARCH INTEREST · hourly
-                </span>
-                <span className="text-tape-dim">
-                  Google Trends · {searchHourly?.label ?? "relative interest (0-100, own-term)"} —
-                  not search counts
-                </span>
-                {searchHourly?.source === "google_trends" && sBuckets.length > 0 && (
-                  <span className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-0.5 tabular-nums">
-                    <span className="text-tape-faint">
-                      peak{" "}
-                      <span className="text-tape-text font-semibold">
-                        {Math.round(Math.max(...sBuckets.map((b) => b.value)))}
-                      </span>
-                    </span>
-                    <span className="text-tape-faint">
-                      latest{" "}
-                      <span className="text-tape-text font-semibold">
-                        {Math.round(sBuckets[sBuckets.length - 1].value)}
-                      </span>
-                    </span>
+            {!READ_ONLY && (
+              <div className="mt-5 border-t border-tape-border-soft pt-3">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 mb-1.5 tape-mono text-[10.5px]">
+                  <span className="text-tape-muted tracking-[0.1em] font-semibold">
+                    SEARCH INTEREST · hourly
                   </span>
+                  <span className="text-tape-dim">
+                    Google Trends · {searchHourly?.label ?? "relative interest (0-100, own-term)"} —
+                    not search counts
+                  </span>
+                  {searchHourly?.source === "google_trends" && sBuckets.length > 0 && (
+                    <span className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-0.5 tabular-nums">
+                      <span className="text-tape-faint">
+                        peak{" "}
+                        <span className="text-tape-text font-semibold">
+                          {Math.round(Math.max(...sBuckets.map((b) => b.value)))}
+                        </span>
+                      </span>
+                      <span className="text-tape-faint">
+                        latest{" "}
+                        <span className="text-tape-text font-semibold">
+                          {Math.round(sBuckets[sBuckets.length - 1].value)}
+                        </span>
+                      </span>
+                    </span>
+                  )}
+                </div>
+                {searchHourly === null ? (
+                  <div className="px-2 py-6 tape-mono text-[10.5px] text-tape-muted text-center">
+                    fetching search interest…
+                  </div>
+                ) : (
+                  <SearchInterestPanel buckets={sBuckets} />
                 )}
               </div>
-              {searchHourly === null ? (
-                <div className="px-2 py-6 tape-mono text-[10.5px] text-tape-muted text-center">
-                  fetching search interest…
-                </div>
-              ) : (
-                <SearchInterestPanel buckets={sBuckets} />
-              )}
-            </div>
+            )}
 
             {/* associated news clusters */}
             <div className="mt-5 border-t border-tape-border-soft pt-3">
@@ -502,9 +507,11 @@ export default function TickerDetailBody({ ticker }: { ticker: string }) {
             </div>
 
             {/* DEEP DIVE — single-ticker AI analysis over our own data */}
-            <div className="mt-5 border-t border-tape-border-soft pt-3">
-              <DeepDive ticker={ticker} />
-            </div>
+            {!READ_ONLY && (
+              <div className="mt-5 border-t border-tape-border-soft pt-3">
+                <DeepDive ticker={ticker} />
+              </div>
+            )}
           </div>
         )}
       </div>

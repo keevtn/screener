@@ -8,7 +8,7 @@
  * swaps its source without touching the table. Member near-dupes carry no ticker/
  * sentiment overlay (their story's attribution lives on the origin) — honest nulls.
  */
-import { PRED_API } from "@/lib/config";
+import { FETCH_CACHE, PRED_API } from "@/lib/config";
 import type { NewsItem, SentimentLabel } from "@/types/news";
 
 export interface NewsDateOption {
@@ -77,7 +77,7 @@ function toNewsItem(a: ArchiveItem): NewsItem {
 /** Navigable dates (days that actually have news), newest first. */
 export async function fetchNewsDates(): Promise<{ reachable: boolean; dates: NewsDateOption[] }> {
   try {
-    const res = await fetch(`${PRED_API}/news/dates`, { cache: "no-store" });
+    const res = await fetch(`${PRED_API}/news/dates`, { cache: FETCH_CACHE });
     if (!res.ok) return { reachable: false, dates: [] };
     const data = await res.json();
     return { reachable: true, dates: data.dates ?? [] };
@@ -104,7 +104,7 @@ export async function fetchNewsArchive(query: NewsArchiveQuery): Promise<NewsArc
     if (ticker) p.set("ticker", ticker);
     if (source) p.set("source", source);
     if (q) p.set("q", q);
-    const res = await fetch(`${PRED_API}/news/archive?${p}`, { cache: "no-store" });
+    const res = await fetch(`${PRED_API}/news/archive?${p}`, { cache: FETCH_CACHE });
     if (!res.ok) return empty;
     const data = await res.json();
     return {

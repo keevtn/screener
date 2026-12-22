@@ -28,6 +28,7 @@ import {
   type PositionsResult,
   type TraderAccount,
 } from "@/lib/trader";
+import { API_DOWN } from "@/lib/config";
 
 /**
  * TAPE_ TRADER — read-only view of the Alpaca paper account (Phase 1).
@@ -211,7 +212,7 @@ export default function TraderPage() {
         </div>
       ) : !reachable ? (
         <div className="flex-1 flex items-center justify-center tape-mono text-[11px] text-tape-muted px-8 text-center">
-          Prediction API not reachable on :8001 — start it with scripts/serve_api.py.
+          {API_DOWN}
         </div>
       ) : !configured ? (
         <div className="flex-1 flex flex-col items-center justify-center gap-2 tape-mono text-[11px] text-tape-muted px-8 text-center">

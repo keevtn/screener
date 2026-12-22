@@ -3,7 +3,7 @@
  * REAL signal state onto the screener instead of synthesizing it. Returns a
  * ticker -> most-recent-prediction map (the endpoint sorts by issued_at desc).
  */
-import { PRED_API } from "@/lib/config";
+import { FETCH_CACHE, PRED_API } from "@/lib/config";
 
 export interface LivePrediction {
   ticker: string;
@@ -19,7 +19,7 @@ export async function fetchPredictionMap(limit = 300): Promise<Map<string, LiveP
     // kind=real: overlay the actual signal, never a baseline shadow (which shares a
     // real's ticker+issued_at, so it can otherwise win the first-per-ticker pick).
     const res = await fetch(`${PRED_API}/predictions?kind=real&limit=${limit}`, {
-      cache: "no-store",
+      cache: FETCH_CACHE,
     });
     if (!res.ok) return map;
     const body = await res.json();
@@ -79,7 +79,7 @@ export async function fetchLedger(
   if (opts.sourceClass) p.set("source_class", opts.sourceClass);
   if (opts.kind) p.set("kind", opts.kind);
   try {
-    const res = await fetch(`${PRED_API}/predictions?${p}`, { cache: "no-store" });
+    const res = await fetch(`${PRED_API}/predictions?${p}`, { cache: FETCH_CACHE });
     if (!res.ok) return { reachable: false, count: 0, items: [] };
     const body = await res.json();
     return { reachable: true, count: body.count ?? 0, items: body.items ?? [] };

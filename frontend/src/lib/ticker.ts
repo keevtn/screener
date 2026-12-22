@@ -3,7 +3,7 @@
  * parquet cache + the daily attention series (news volume, sentiment, buzz-z).
  * Price is the floor every ticker has; attention/buzz appear where data exists.
  */
-import { PRED_API } from "@/lib/config";
+import { FETCH_CACHE, PRED_API, READ_ONLY } from "@/lib/config";
 
 export interface PricePoint {
   date: string;
@@ -53,7 +53,7 @@ export async function fetchTickerSeries(
   try {
     const res = await fetch(
       `${PRED_API}/tickers/${encodeURIComponent(ticker.toUpperCase())}/series?days=${days}`,
-      { cache: "no-store" },
+      { cache: FETCH_CACHE },
     );
     if (!res.ok) return null;
     return (await res.json()) as TickerSeries;
@@ -66,7 +66,7 @@ export async function fetchTickerClusters(ticker: string, limit = 30): Promise<C
   try {
     const res = await fetch(
       `${PRED_API}/tickers/${encodeURIComponent(ticker.toUpperCase())}/clusters?limit=${limit}`,
-      { cache: "no-store" },
+      { cache: FETCH_CACHE },
     );
     if (!res.ok) return [];
     return ((await res.json()).items ?? []) as ClusterItem[];
@@ -98,10 +98,11 @@ export async function fetchIntradayBars(
   ticker: string,
   window: "1d" | "1w",
 ): Promise<IntradayBars> {
+  if (READ_ONLY) return { available: false, interval: null, bars: [] };
   try {
     const res = await fetch(
       `${PRED_API}/tickers/${encodeURIComponent(ticker.toUpperCase())}/intraday/bars?window=${window}`,
-      { cache: "no-store" },
+      { cache: FETCH_CACHE },
     );
     if (!res.ok) return { available: false, interval: null, bars: [] };
     const b = await res.json();
@@ -134,10 +135,11 @@ export async function fetchSearchHourly(ticker: string, hours = 48): Promise<Sea
     label: "relative interest (0-100, own-term)",
     points: [],
   };
+  if (READ_ONLY) return empty;
   try {
     const res = await fetch(
       `${PRED_API}/tickers/${encodeURIComponent(ticker.toUpperCase())}/search-interest/hourly?hours=${hours}`,
-      { cache: "no-store" },
+      { cache: FETCH_CACHE },
     );
     if (!res.ok) return empty;
     const b = await res.json();
@@ -160,10 +162,11 @@ export interface IntradayLive {
 }
 
 export async function fetchIntradayLive(ticker: string): Promise<IntradayLive> {
+  if (READ_ONLY) return { live: false, items: [] };
   try {
     const res = await fetch(
       `${PRED_API}/tickers/${encodeURIComponent(ticker.toUpperCase())}/intraday/live`,
-      { cache: "no-store" },
+      { cache: FETCH_CACHE },
     );
     if (!res.ok) return { live: false, items: [] };
     const b = await res.json();

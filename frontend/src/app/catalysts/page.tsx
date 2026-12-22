@@ -23,6 +23,7 @@ import { markSeen } from "@/lib/tape/navBadges";
 import { PIPE_EVENTS, subscribeEvents } from "@/lib/events";
 import { toneColor, toneTag } from "@/lib/tape/insight";
 import { agoShort, callLag, fmtET } from "@/lib/tape/time";
+import { API_DOWN, pollMs } from "@/lib/config";
 
 /**
  * TAPE_ Catalysts surface (docs/ROADMAP.md Phase 5b).
@@ -177,7 +178,7 @@ export default function CatalystsPage() {
       if (!cancelled) setPm(d);
     }
     loadPm();
-    const t = setInterval(loadPm, 60_000);
+    const t = setInterval(loadPm, pollMs(60_000));
     return () => {
       cancelled = true;
       clearInterval(t);
@@ -191,7 +192,7 @@ export default function CatalystsPage() {
     let cancelled = false;
     const loadExt = () => fetchExtendedMovers(pmDate).then((d) => !cancelled && setExt(d));
     loadExt();
-    const t = setInterval(loadExt, 60_000);
+    const t = setInterval(loadExt, pollMs(60_000));
     return () => {
       cancelled = true;
       clearInterval(t);
@@ -209,7 +210,7 @@ export default function CatalystsPage() {
       }
     }
     load();
-    const t = setInterval(load, 30_000);
+    const t = setInterval(load, pollMs(30_000));
     return () => {
       cancelled = true;
       clearInterval(t);
@@ -659,7 +660,7 @@ export default function CatalystsPage() {
         </div>
       ) : !data.reachable ? (
         <div className="flex-1 flex items-center justify-center tape-mono text-[11px] text-tape-muted px-8 text-center">
-          Prediction API not reachable on :8001 — start it with scripts/serve_api.py.
+          {API_DOWN}
         </div>
       ) : (
         <div className="flex-1 flex overflow-hidden">
