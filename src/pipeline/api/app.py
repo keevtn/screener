@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import secrets
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -417,6 +418,24 @@ def create_app(engine: Engine | None = None, *, llm_client: LLMClient | None = N
         except Exception as exc:  # noqa: BLE001 — last-resort net for route bugs
             log.exception("unhandled error on %s %s", request.method, request.url.path)
             return JSONResponse(status_code=500, content={"detail": f"internal error: {exc}"[:300]})
+
+    # Writes (LLM runs, config approvals, sim toggles, watchlist pins) had no auth, so
+    # a deployed instance let anyone spend LLM budget or approve configs. They now need
+    # either a direct loopback client or the API_ADMIN_TOKEN. A forwarded request is
+    # remote no matter what the socket says (reverse proxies connect from loopback).
+    @app.middleware("http")
+    async def _guard_writes(request: Any, call_next: Any) -> Any:
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            return await call_next(request)
+        token = os.environ.get("API_ADMIN_TOKEN", "")
+        given = request.headers.get("x-admin-token", "")
+        if token and secrets.compare_digest(given.encode(), token.encode()):
+            return await call_next(request)
+        host = request.client.host if request.client else ""
+        forwarded = "x-forwarded-for" in request.headers or "forwarded" in request.headers
+        if host in ("127.0.0.1", "::1", "testclient") and not forwarded:
+            return await call_next(request)
+        return JSONResponse(status_code=403, content={"detail": "writes are disabled here"})
 
     app.add_middleware(
         CORSMiddleware,

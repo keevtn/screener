@@ -5,7 +5,7 @@
  * same objects the screener and the Phase 7 ranker consume (I11) — one source,
  * rendered here as the Catalysts surface.
  */
-import { PRED_API } from "@/lib/config";
+import { FETCH_CACHE, PRED_API } from "@/lib/config";
 
 export interface ScheduledEvent {
   ticker: string;
@@ -104,7 +104,7 @@ export interface PremarketData {
 }
 
 async function getJSON<T>(path: string): Promise<T> {
-  const res = await fetch(`${PRED_API}${path}`, { cache: "no-store" });
+  const res = await fetch(`${PRED_API}${path}`, { cache: FETCH_CACHE });
   if (!res.ok) throw new Error(`GET ${path} -> ${res.status}`);
   return (await res.json()) as T;
 }

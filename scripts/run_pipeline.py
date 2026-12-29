@@ -75,6 +75,11 @@ STRUCTURED_SOURCES = ("rss", "sec", "fda")
 SOCIAL_ARCHIVE_SOURCES = ("bluesky", "reddit")
 
 
+# Names of steps that raised since the caller last cleared it (the scheduled job
+# reports these; the loop only logs them).
+FAILED_STEPS: list[str] = []
+
+
 def _step(name: str, fn, *, session=None) -> None:
     """Run one pipeline step, logging its result and never crashing the cycle.
 
@@ -89,6 +94,7 @@ def _step(name: str, fn, *, session=None) -> None:
         log.info("step %-10s ok  (%.1fs) %s", name, time.monotonic() - start, result or "")
     except Exception as exc:  # noqa: BLE001 -- a bad step must not kill the loop
         log.warning("step %-10s FAILED (%.1fs): %s", name, time.monotonic() - start, exc)
+        FAILED_STEPS.append(name)
         if session is not None:
             with contextlib.suppress(Exception):
                 session.rollback()
@@ -107,6 +113,9 @@ def run_cycle(
     attention_engines=None,
     heavy: bool = True,
     rescore_all: bool = False,
+    grading: bool = True,
+    lab: bool = True,
+    min_published=None,
 ) -> None:
     """One sweep. heavy=False is the FAST deterministic sweep — ingest, enrich,
     score (catalysts + sentiment -> heat inputs), observe, and signal only, so
@@ -114,13 +123,20 @@ def run_cycle(
     adds the market-data work (baselines, grading, lab marking) and the
     attention/buzz rollup. Grading semantics are untouched (I12/I3): predictions
     still mature on their real horizon — heavy just runs the grader more often,
-    it never fakes an early outcome."""
-    sink = RawItemHandler(engine)
+    it never fakes an early outcome. grading=False / lab=False drop the baseline+grade
+    steps and the signal-lab steps (observe/mark), which the scheduled job runs once a
+    day and not at all, respectively."""
+    sink = RawItemHandler(engine, min_published=min_published)
 
     async def _ingest() -> str:
         total = 0
         for src in sources:
-            total += await run_source_once(src, sink)
+            # One dead feed must not cost the sweep every source after it.
+            try:
+                total += await run_source_once(src, sink)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("ingest source %s FAILED: %r", src, exc)
+                FAILED_STEPS.append(f"ingest:{src}")
         if total:
             publish_event("news", count=total)  # push: LIVE tape + badges refresh now
         return f"{total} new raw_items"
@@ -263,10 +279,24 @@ def run_cycle(
 
             return intraday_fn, daily_bars_fn
 
+        def _extended_logged_since(now_et, start) -> bool:
+            """Has today's extended-session pass already run since ``start`` ET?"""
+            from pipeline.common.models import ExtendedSessionDaily
+
+            since = now_et.replace(
+                hour=start.hour, minute=start.minute, second=0, microsecond=0
+            )
+            last = s.execute(
+                select(func.max(ExtendedSessionDaily.updated_at)).where(
+                    ExtendedSessionDaily.session_date == now_et.date()
+                )
+            ).scalar_one()
+            return last is not None and last >= since
+
         def _extended_premarket():
-            # Log the day's PREMARKET behavior for the active/hot set, ~09:35-10:00 ET.
-            # ET gate FIRST so the ~200 non-window sweeps cost nothing; intraday_bars'
-            # 5-min TTL cache keeps the handful of in-window sweeps to ~one fetch each.
+            # Log the day's PREMARKET behavior for the active/hot set ONCE, on the first
+            # sweep at or after 09:35 ET. No upper bound short of the postmarket pass: the
+            # day's prepost bars stay available, so a late sweep records the same values.
             from datetime import time as _t
 
             from pipeline.common.timeutil import utcnow
@@ -280,8 +310,10 @@ def run_cycle(
 
             now = utcnow()
             now_et = now.astimezone(_EXT_ET)
-            if now_et.weekday() >= 5 or not (_t(9, 35) <= now_et.time() < _t(10, 0)):
-                return "skipped (outside 09:35-10:00 ET)"
+            if now_et.weekday() >= 5 or not (_t(9, 35) <= now_et.time() < _t(20, 5)):
+                return "skipped (outside 09:35-20:05 ET)"
+            if _extended_logged_since(now_et, _t(9, 35)):
+                return "already logged"
             tickers = active_extended_tickers(s, now)
             if not tickers:
                 return "no active tickers"
@@ -297,7 +329,7 @@ def run_cycle(
 
         def _extended_postmarket():
             # Log REGULAR close + AFTERHOURS for the day's tracked set, after the
-            # 20:00 ET extended close (20:05-20:45 ET). reg_close comes from the daily
+            # 20:00 ET extended close (first sweep from 20:05 ET to midnight). reg_close comes from the daily
             # cache (final); ah_* from the day's prepost bars (same-day only).
             from datetime import time as _t
 
@@ -312,8 +344,10 @@ def run_cycle(
 
             now = utcnow()
             now_et = now.astimezone(_EXT_ET)
-            if now_et.weekday() >= 5 or not (_t(20, 5) <= now_et.time() < _t(20, 45)):
-                return "skipped (outside 20:05-20:45 ET)"
+            if now_et.weekday() >= 5 or now_et.time() < _t(20, 5):
+                return "skipped (before 20:05 ET)"
+            if _extended_logged_since(now_et, _t(20, 5)):
+                return "already logged"
             tickers = active_extended_tickers(s, now)
             if not tickers:
                 return "no active tickers"
@@ -352,20 +386,23 @@ def run_cycle(
 
         _step("enrich", _enrich, session=s)
         _step("score", _score, session=s)
-        _step("observe", lambda: f"{observe_scored_clusters(s)} observations", session=s)
+        if lab:
+            _step("observe", lambda: f"{observe_scored_clusters(s)} observations", session=s)
         _step("roll_events", lambda: f"{roll_event_status(s)} passed", session=s)
         if market:
             _step("premarket", _premarket, session=s)
         _step("signal", _signal, session=s)
         _step("sim", _sim, session=s)
         if market and heavy:
-            _step(
-                "baselines",
-                lambda: bool(emit_baselines(s, provider, cfg.config_version)),
-                session=s,
-            )
-            _step("grade", _grade, session=s)
-            _step("mark", _mark, session=s)
+            if grading:
+                _step(
+                    "baselines",
+                    lambda: bool(emit_baselines(s, provider, cfg.config_version)),
+                    session=s,
+                )
+                _step("grade", _grade, session=s)
+            if lab:
+                _step("mark", _mark, session=s)
             _step("premarket_grade", _premarket_grade, session=s)
             _step("extended_premarket", _extended_premarket, session=s)
             _step("extended_postmarket", _extended_postmarket, session=s)

@@ -6,12 +6,12 @@
  * "loud and directional now": mean_sentiment * shrink(mentions) * log1p(mentions),
  * where the shrink term damps single-article tickers so noise can't top the board.
  */
-import { PRED_API } from "@/lib/config";
+import { FETCH_CACHE, PRED_API } from "@/lib/config";
 
 export async function fetchBuzzLatest(): Promise<Map<string, number>> {
   const map = new Map<string, number>();
   try {
-    const res = await fetch(`${PRED_API}/buzz/latest`, { cache: "no-store" });
+    const res = await fetch(`${PRED_API}/buzz/latest`, { cache: FETCH_CACHE });
     if (!res.ok) return map;
     const body = await res.json();
     for (const [t, z] of Object.entries((body.buzz ?? {}) as Record<string, number>)) {

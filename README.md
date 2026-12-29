@@ -175,7 +175,15 @@ lexicon** (no ML stack, low RAM). To upgrade: (a) set `SENTIMENT_MODE=onnx` in
 > trading. Without `-Trader` (the default) the local stack is strictly read-only
 > toward Alpaca.
 
-## Deploy to Railway
+## Deploy (free public site)
+
+GitHub Actions runs the pipeline on a schedule and publishes to MongoDB Atlas; a read-only API
+on Render and a frontend on Vercel serve it. Setup and operations: [docs/DEPLOY.md](docs/DEPLOY.md).
+
+## Deploy to Railway (previous setup)
+
+> Superseded by the free deployment above. Kept until that has run cleanly for a while.
+
 
 Two services from this one repo, sharing nothing but the public API URL. The app
 service colocates the pipeline loop and the API over a **SQLite volume** (the schema

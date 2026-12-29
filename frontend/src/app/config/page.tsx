@@ -19,6 +19,7 @@ import {
   type CurrentConfig,
   type Proposal,
 } from "@/lib/tapeconfig";
+import { API_DOWN, READ_ONLY } from "@/lib/config";
 
 /**
  * TAPE_ CONFIG panel (docs/ROADMAP.md task 7.3).
@@ -244,7 +245,7 @@ export default function ConfigPage() {
 
         <section className="flex-1 overflow-y-auto" tabIndex={0} aria-label="Configuration detail">
           <div className="px-6 pt-4">
-            <TraderConfigs />
+            {!READ_ONLY && <TraderConfigs />}
           </div>
           {proposal ? (
             <ProposalDetail
@@ -277,7 +278,7 @@ export default function ConfigPage() {
             <div className="h-full flex items-center justify-center tape-mono text-[11px] text-tape-muted px-8 text-center">
               {reachable
                 ? "Pick a proposal to review, or a version to inspect its params."
-                : "Prediction API not reachable on :8001 — start it with scripts/serve_api.py."}
+                : API_DOWN}
             </div>
           )}
         </section>
@@ -382,7 +383,7 @@ function ProposalDetail({
       )}
 
       {/* human gate: approve / reject */}
-      {pending && (
+      {pending && !READ_ONLY && (
         <div className="border-t border-tape-border pt-4 flex flex-col gap-3 max-w-xl">
           <div className="flex items-center gap-2">
             <input

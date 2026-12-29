@@ -6,7 +6,7 @@
  * upstream vendor hiccup returns `available:false` — the UI renders an honest
  * empty/degraded state for each rather than throwing.
  */
-import { PRED_API } from "./config";
+import { FETCH_CACHE, PRED_API, READ_ONLY } from "@/lib/config";
 
 /** News provenance joined from OUR DB onto a fill/position (null when the Alpaca
  *  order id doesn't resolve to a sim_trade — honest, never guessed). */
@@ -190,7 +190,7 @@ export const CURVE_TIMEFRAMES: { label: string; period: string; timeframe: strin
 
 async function getJson<T>(path: string, fallback: T): Promise<T & { reachable: boolean }> {
   try {
-    const res = await fetch(`${PRED_API}${path}`, { cache: "no-store" });
+    const res = await fetch(`${PRED_API}${path}`, { cache: FETCH_CACHE });
     if (!res.ok) return { ...fallback, reachable: false };
     const body = await res.json();
     return {
@@ -399,14 +399,19 @@ export async function unpinTicker(ticker: string): Promise<boolean> {
   }
 }
 
-export function fetchMarkers(ticker: string): Promise<MarkersResult> {
-  return getJson<MarkersResult>(`/trader/markers/${encodeURIComponent(ticker.toUpperCase())}`, {
+export async function fetchMarkers(ticker: string): Promise<MarkersResult> {
+  const none: MarkersResult = {
     configured: false,
     available: false,
     reachable: false,
     ticker: ticker.toUpperCase(),
     markers: [],
-  });
+  };
+  if (READ_ONLY) return none;
+  return getJson<MarkersResult>(
+    `/trader/markers/${encodeURIComponent(ticker.toUpperCase())}`,
+    none,
+  );
 }
 
 // --- sim configs (the vol_stop A/B) -----------------------------------------

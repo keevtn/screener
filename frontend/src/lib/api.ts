@@ -1,4 +1,4 @@
-import { NEWS_API } from "@/lib/config";
+import { FETCH_CACHE, NEWS_API } from "@/lib/config";
 import { NewsItem } from "@/types/news";
 
 const API_BASE = NEWS_API;
@@ -22,7 +22,7 @@ export async function fetchNews(
     const params = new URLSearchParams();
     if (limit !== null) params.set("limit", String(limit));
     if (sourceType) params.set("source_type", sourceType);
-    const res = await fetch(`${API_BASE}/api/news?${params}`, { cache: "no-store" });
+    const res = await fetch(`${API_BASE}/api/news?${params}`, { cache: FETCH_CACHE });
     if (!res.ok) return [];
     const data = await res.json();
     const items: RawNewsItem[] = data.items ?? [];
@@ -44,7 +44,7 @@ export async function fetchNews(
 export async function fetchNewsForTicker(ticker: string, limit = 500): Promise<NewsItem[]> {
   try {
     const params = new URLSearchParams({ limit: String(limit), ticker });
-    const res = await fetch(`${API_BASE}/api/news?${params}`, { cache: "no-store" });
+    const res = await fetch(`${API_BASE}/api/news?${params}`, { cache: FETCH_CACHE });
     if (!res.ok) return [];
     const data = await res.json();
     const items: RawNewsItem[] = data.items ?? [];

@@ -4,7 +4,7 @@
  * the skill comparison the grader computes. All fields are real; null where a
  * quantity is undefined (e.g. hit_rate before anything resolves).
  */
-import { PRED_API } from "@/lib/config";
+import { FETCH_CACHE, PRED_API } from "@/lib/config";
 
 export interface ConfigMetrics {
   config_version: string;
@@ -26,7 +26,7 @@ export interface MetricsResult {
 
 export async function fetchMetrics(): Promise<MetricsResult> {
   try {
-    const res = await fetch(`${PRED_API}/metrics`, { cache: "no-store" });
+    const res = await fetch(`${PRED_API}/metrics`, { cache: FETCH_CACHE });
     if (!res.ok) return { reachable: false, items: [] };
     return { reachable: true, items: (await res.json()) as ConfigMetrics[] };
   } catch {

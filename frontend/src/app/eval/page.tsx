@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import TapeNav, { useClock } from "@/components/tape/TapeNav";
 import HealthStrip from "@/components/tape/HealthStrip";
 import { fetchMetrics, type ConfigMetrics } from "@/lib/metrics";
+import { API_DOWN, pollMs } from "@/lib/config";
 
 /**
  * TAPE_ EVAL — the self-grading scoreboard (docs/ROADMAP.md Gate 5 = M2).
@@ -42,7 +43,7 @@ export default function EvalPage() {
       setLoading(false);
     }
     load();
-    const t = setInterval(load, 30_000);
+    const t = setInterval(load, pollMs(30_000));
     return () => {
       cancelled = true;
       clearInterval(t);
@@ -67,7 +68,7 @@ export default function EvalPage() {
         </div>
       ) : !reachable ? (
         <div className="flex-1 flex items-center justify-center tape-mono text-[11px] text-tape-muted px-8 text-center">
-          Prediction API not reachable on :8001 — start it with scripts/serve_api.py.
+          {API_DOWN}
         </div>
       ) : items.length === 0 ? (
         <div className="flex-1 flex items-center justify-center tape-mono text-[11px] text-tape-muted px-8 text-center">

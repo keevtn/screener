@@ -141,7 +141,8 @@ def test_archive_dates(engine):
         assert dates == [DAY_B, DAY_A]  # newest first, only days with items
 
 
-def test_endpoints(engine):
+def test_endpoints(engine, monkeypatch):
+    monkeypatch.setattr("pipeline.aggregate.news.utcnow", lambda: NOW)
     _seed(engine)
     c = TestClient(create_app(engine))
     a = c.get(f"/news/archive?date={DAY_A.isoformat()}").json()

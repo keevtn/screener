@@ -4,7 +4,7 @@
  * with our own signal + next-earnings overlaid. All fields real; market cap in
  * $millions, avg volume in thousands, ratios as fractions (0.03 = 3%).
  */
-import { PRED_API } from "@/lib/config";
+import { FETCH_CACHE, PRED_API } from "@/lib/config";
 
 export interface UniverseRow {
   ticker: string;
@@ -81,7 +81,7 @@ export async function fetchFundamentals(tickers: string[]): Promise<Map<string, 
   if (uniq.length === 0) return map;
   try {
     const res = await fetch(`${PRED_API}/fundamentals?tickers=${uniq.join(",")}`, {
-      cache: "no-store",
+      cache: FETCH_CACHE,
     });
     if (!res.ok) return map;
     const body = await res.json();
@@ -96,7 +96,7 @@ export async function fetchFundamentals(tickers: string[]): Promise<Map<string, 
 
 export async function fetchUniverseFacets(): Promise<UniverseFacets | null> {
   try {
-    const res = await fetch(`${PRED_API}/universe/facets`, { cache: "no-store" });
+    const res = await fetch(`${PRED_API}/universe/facets`, { cache: FETCH_CACHE });
     if (!res.ok) return null;
     return (await res.json()) as UniverseFacets;
   } catch {
@@ -110,7 +110,7 @@ export async function fetchUniverseScreen(f: UniverseFilters): Promise<UniverseR
     if (v !== undefined && v !== null && v !== "") p.set(k, String(v));
   }
   try {
-    const res = await fetch(`${PRED_API}/universe/screen?${p}`, { cache: "no-store" });
+    const res = await fetch(`${PRED_API}/universe/screen?${p}`, { cache: FETCH_CACHE });
     if (!res.ok) return { reachable: false, count: 0, limit: 50, offset: 0, items: [] };
     const b = await res.json();
     return { reachable: true, ...b };

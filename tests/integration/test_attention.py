@@ -109,7 +109,11 @@ def test_buzz_baseline_and_z(engine):
         assert buzz_z(5, None) is None  # no baseline -> no buzz
 
 
-def test_ticker_series_endpoint(engine):
+def test_ticker_series_endpoint(engine, monkeypatch):
+    # The endpoint's lookback is relative to now; pin it next to the fixture dates.
+    monkeypatch.setattr(
+        "pipeline.api.app.utcnow", lambda: datetime(2026, 6, 10, 18, 0, tzinfo=UTC)
+    )
     from fastapi.testclient import TestClient
 
     from pipeline.api import create_app

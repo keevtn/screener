@@ -5,7 +5,7 @@
  * never a fabricated baseline.
  */
 
-import { PRED_API } from "@/lib/config";
+import { FETCH_CACHE, PRED_API } from "@/lib/config";
 
 export interface TickerStats {
   n_days: number;
@@ -36,7 +36,7 @@ export async function fetchScreenerStats(tickers: string[]): Promise<StatsMap> {
   try {
     const res = await fetch(
       `${PRED_API}/screener/stats?tickers=${encodeURIComponent(uniq.join(","))}`,
-      { cache: "no-store" },
+      { cache: FETCH_CACHE },
     );
     if (!res.ok) return {};
     return ((await res.json()).stats ?? {}) as StatsMap;

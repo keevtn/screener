@@ -19,6 +19,7 @@ import {
   type UniverseFilters,
   type UniverseResult,
 } from "@/lib/universe";
+import { API_DOWN } from "@/lib/config";
 
 /** Format a value only if it's really a finite number; else honest "—". Guards
  *  against a non-numeric string arriving from a REAL DB column (SQLite is
@@ -283,7 +284,7 @@ export default function UniversePage() {
         </div>
       ) : !res.reachable ? (
         <div className="flex-1 flex items-center justify-center tape-mono text-[11px] text-tape-muted px-8 text-center">
-          Prediction API not reachable on :8001 — start it with scripts/serve_api.py.
+          {API_DOWN}
         </div>
       ) : res.items.length === 0 ? (
         <div className="flex-1 flex items-center justify-center tape-mono text-[11px] text-tape-muted px-8 text-center">

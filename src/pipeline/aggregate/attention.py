@@ -5,6 +5,8 @@ Two derived artifacts, both rebuilt idempotently:
 - ``attention_daily``: per-ticker daily news volume (structured + social) and mean
   sentiment, aggregated from clusters + attributions. Summed across every source
   DB passed in (the live pipeline DB + the legacy import), so history accumulates.
+  Days the raw archive does not fully cover (older than its first ingest: seeded,
+  restored, or pruned history) are only ever added to, never deleted or lowered.
 
 - ``buzz_baselines``: per-ticker mean/std of daily *social* volume, winsorized
   against meme spikes and shrunk toward the global mean (empirical-Bayes warm
@@ -18,10 +20,10 @@ from __future__ import annotations
 import statistics
 from collections import defaultdict
 from datetime import date as date_
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
@@ -70,10 +72,28 @@ def _rollup_source(engine: Engine) -> dict[tuple[str, date_], dict[str, Any]]:
     return agg
 
 
+def _first_full_day(engines: list[Engine]) -> date_ | None:
+    """First day the raw archive covers completely: the day after its oldest ingest.
+
+    None when no source holds any raw items (nothing can be rebuilt)."""
+    firsts = []
+    for eng in engines:
+        with Session(eng) as s:
+            first = s.execute(select(func.min(RawItem.ingested_at))).scalar_one()
+        if first is not None:
+            firsts.append(first.date())
+    return min(firsts) + timedelta(days=1) if firsts else None
+
+
 def build_attention_daily(
     session: Session, source_engines: list[Engine], *, now: datetime | None = None
 ) -> int:
-    """Full idempotent recompute of attention_daily, summing across all sources."""
+    """Idempotent recompute of attention_daily, summing across all sources.
+
+    Days the raw archive fully covers are rebuilt from scratch. On older days the
+    archive is partial (it was pruned, or the history came from a seed/backup), so
+    a recomputed row only lands when it is new or counts at least as much as the
+    stored one. Returns the number of ticker-days recomputed."""
     now = now or utcnow()
     combined: dict[tuple[str, date_], dict[str, Any]] = {}
     for eng in source_engines:
@@ -84,18 +104,36 @@ def build_attention_daily(
             c["sent_sum"] += a["sent_sum"]
             c["sent_n"] += a["sent_n"]
 
-    session.execute(delete(AttentionDaily))
+    first_full = _first_full_day(source_engines)
+    if first_full is not None:
+        session.execute(delete(AttentionDaily).where(AttentionDaily.date >= first_full))
+    stored = {
+        (r.ticker, r.date): r
+        for r in session.execute(
+            select(AttentionDaily).where(AttentionDaily.date < first_full)
+            if first_full is not None
+            else select(AttentionDaily)
+        ).scalars()
+    }
     for (ticker, d), a in combined.items():
-        session.add(
-            AttentionDaily(
-                ticker=ticker,
-                date=d,
-                struct_count=a["struct"],
-                social_count=a["social"],
-                sentiment_mean=(a["sent_sum"] / a["sent_n"] if a["sent_n"] else None),
-                updated_at=now,
+        mean = a["sent_sum"] / a["sent_n"] if a["sent_n"] else None
+        row = stored.get((ticker, d))
+        if row is None:
+            session.add(
+                AttentionDaily(
+                    ticker=ticker,
+                    date=d,
+                    struct_count=a["struct"],
+                    social_count=a["social"],
+                    sentiment_mean=mean,
+                    updated_at=now,
+                )
             )
-        )
+        elif a["struct"] + a["social"] >= row.struct_count + row.social_count:
+            row.struct_count = a["struct"]
+            row.social_count = a["social"]
+            row.sentiment_mean = mean
+            row.updated_at = now
     session.commit()
     return len(combined)
 

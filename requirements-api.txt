@@ -1,0 +1,18 @@
+# Public API on Render (src/pipeline/publicapi). Locked; regenerate with:
+#   printf 'fastapi\nuvicorn\npymongo\n' | uv pip compile - --python-version 3.12 --no-header
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+click==8.5.1
+dnspython==2.9.2
+fastapi==0.168.4
+h11==0.16.0
+idna==3.22
+opentelemetry-api==1.46.2
+pydantic==2.14.4
+pydantic-core==2.50.5
+pymongo==4.20.3
+starlette==1.11.2
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+uvicorn==0.58.0

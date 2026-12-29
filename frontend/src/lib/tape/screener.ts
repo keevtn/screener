@@ -1,4 +1,4 @@
-import { PRED_API } from "@/lib/config";
+import { FETCH_CACHE, PRED_API } from "@/lib/config";
 import { heat } from "@/lib/buzz";
 import { fetchPredictionMap, LivePrediction } from "@/lib/predictions";
 import { fetchPrices } from "@/lib/prices";
@@ -146,7 +146,7 @@ function toRow(r: RawScreenerRow, predictions: Map<string, LivePrediction>): Scr
 export async function loadScreenerData(hours = 48): Promise<ScreenerData> {
   let body: RawScreenerResponse;
   try {
-    const res = await fetch(`${PRED_API}/screener/rows?hours=${hours}`, { cache: "no-store" });
+    const res = await fetch(`${PRED_API}/screener/rows?hours=${hours}`, { cache: FETCH_CACHE });
     if (!res.ok) {
       return { rows: [], stats: {}, universe: 0, windowHours: hours, live: false, reachable: false };
     }

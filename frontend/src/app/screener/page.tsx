@@ -15,6 +15,7 @@ import ScreenerFilterBar, {
 } from "@/components/tape/ScreenerFilterBar";
 import ScreenerTable from "@/components/tape/ScreenerTable";
 import TapeFilterCombo, { type Suggestion } from "@/components/tape/TapeFilterCombo";
+import { API_DOWN, pollMs } from "@/lib/config";
 
 /**
  * TAPE_ Screener (design 2a). Rows are the news-driven ticker set with live price
@@ -124,7 +125,7 @@ export default function ScreenerPage() {
   useEffect(() => {
     setLoading(true);
     reload();
-    const t = setInterval(reload, 20_000);
+    const t = setInterval(reload, pollMs(20_000));
     return () => clearInterval(t);
   }, [reload, windowHours]);
 
@@ -217,7 +218,7 @@ export default function ScreenerPage() {
         if (!cancelled) setRtLive(live);
       });
     register();
-    const t = setInterval(register, 60_000); // server TTL is 90s
+    const t = setInterval(register, pollMs(60_000)); // server TTL is 90s
     return () => {
       cancelled = true;
       clearInterval(t);
@@ -311,7 +312,7 @@ export default function ScreenerPage() {
         </div>
       ) : !reachable ? (
         <div className="flex-1 flex items-center justify-center tape-mono text-[11px] text-tape-bear px-8 text-center">
-          Screener API unreachable — no rows to show. (Prediction API :8001 offline?)
+          Screener API unreachable — no rows to show. {API_DOWN}
         </div>
       ) : rows.length === 0 ? (
         <div className="flex-1 flex items-center justify-center tape-mono text-[11px] text-tape-muted px-8 text-center">

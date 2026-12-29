@@ -17,6 +17,7 @@ import { fetchLedger, type LedgerPrediction } from "@/lib/predictions";
 import { fetchNews } from "@/lib/api";
 import { NEWS_EVENTS, PIPE_EVENTS, subscribeEvents } from "@/lib/events";
 import type { NewsItem } from "@/types/news";
+import { pollMs } from "@/lib/config";
 
 export type BadgeSurface = "LIVE" | "CATALYSTS" | "LEDGER";
 
@@ -134,7 +135,7 @@ export function useNavBadges(): NavBadges {
 
   useEffect(() => {
     refetch();
-    const poll = setInterval(refetch, 45_000);
+    const poll = setInterval(refetch, pollMs(45_000));
     // Real-time push: refetch the instant a backend announces new data (SSE).
     // Polling above stays as the fallback when the streams are down.
     const unNews = subscribeEvents(NEWS_EVENTS, () => refetch(), ["news"]);

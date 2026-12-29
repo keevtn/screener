@@ -16,6 +16,7 @@ import {
   type RankingRun,
   type Spend,
 } from "@/lib/agents";
+import { API_DOWN } from "@/lib/config";
 
 /**
  * TAPE_ AI Ranking surface (docs/ROADMAP.md Phase 7).
@@ -329,7 +330,7 @@ export default function RankPage() {
             <div className="h-full flex items-center justify-center tape-mono text-[11px] text-tape-muted px-8 text-center">
               {reachable
                 ? "No ranking selected. Hit RUN NOW to generate a cited watchlist."
-                : "Prediction API not reachable on :8001 — start it with scripts/serve_api.py."}
+                : API_DOWN}
             </div>
           ) : selected.status !== "ok" ? (
             <div className="h-full flex items-center justify-center tape-mono text-[11px] text-tape-muted px-8 text-center">

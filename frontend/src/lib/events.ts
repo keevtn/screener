@@ -6,10 +6,10 @@
  * Push is an ACCELERATOR, never a dependency: every surface keeps its polling
  * cadence, and an event just triggers the same refresh immediately. If the
  * stream drops, EventSource auto-reconnects with backoff and polling carries on
- * — degrade-graceful by construction.
+ * — degrade-graceful by construction. The read-only public site opens no streams.
  */
 
-import { NEWS_API, PRED_API } from "@/lib/config";
+import { NEWS_API, PRED_API, READ_ONLY } from "@/lib/config";
 
 export interface TapeEvent {
   type: string; // news | fired | predictions | grades | ranking | deep_dive
@@ -30,7 +30,7 @@ export function subscribeEvents(
   onEvent: (e: TapeEvent) => void,
   types: string[] = [],
 ): () => void {
-  if (typeof window === "undefined" || typeof EventSource === "undefined") {
+  if (typeof window === "undefined" || typeof EventSource === "undefined" || READ_ONLY) {
     return () => {};
   }
   let es: EventSource | null = null;
