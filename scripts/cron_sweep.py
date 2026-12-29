@@ -123,8 +123,8 @@ def run_script(name: str, *args: str, timeout: int = 300) -> bool:
 
 
 def ensure_screen_universe(engine, today: date) -> None:
-    """Without a Finviz token no fundamentals exist, and the screener, which is scoped
-    to that table, would be empty. Stand in the listed symbols we know, with every
+    """If neither Finviz nor Yahoo has answered lately, the screener, which is scoped to
+    the fundamentals table, would be empty. Stand in the listed symbols we know, with every
     fundamental left null."""
     from pipeline.marketdata import SymbolDirectoryProvider
 
@@ -152,11 +152,16 @@ def reference_data(engine, jobs: Jobs, today: date) -> None:
     ):
         jobs.done("entities", today)
     if jobs.due("universe", today):
-        finviz = bool(os.environ.get("FINVIZ_AUTH_TOKEN", "").strip())
-        ok = run_script("snapshot_universe.py")
-        if finviz:
+        if os.environ.get("FINVIZ_AUTH_TOKEN", "").strip():
+            ok = run_script("snapshot_universe.py")
             ok = run_script("snapshot_fundamentals.py") and ok
-            ok = run_script("snapshot_events.py") and ok
+            # Looks up tickers Finviz lacks one at a time, so it may hit the timeout; what
+            # it saved by then stands, and repeating it every run would gain nothing.
+            run_script("snapshot_events.py")
+        else:
+            # Not snapshot_universe.py: it needs the token, and its listing fallback would
+            # mark every ticker outside the watchlist inactive on a new database.
+            ok = run_script("snapshot_yahoo.py")
         try:
             ensure_screen_universe(engine, today)
         except Exception as exc:  # noqa: BLE001 -- a listing outage must not stop the news
