@@ -39,7 +39,7 @@ In **Settings > Secrets and variables > Actions**, add repository secrets:
 |---|---|
 | `MONGODB_URI` | the **`ingest`** user's connection string |
 | `SEC_CONTACT_EMAIL` | an address SEC can reach you at; its fair-access policy asks for one |
-| `FINVIZ_AUTH_TOKEN` | optional; without it there are no fundamentals (sector, market cap, ...) or earnings dates |
+| `FINVIZ_AUTH_TOKEN` | optional (Finviz Elite). Without it, sector, market cap, volume, price and earnings dates come from Yahoo; industry, beta, short interest and ownership stay blank |
 | `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` | optional |
 
 Schedules run only from the default branch, so merge first. Then **Actions > ingest > Run
